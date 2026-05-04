@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HUMAN 3.0 — 综合发展水平评估</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        bg: '#0a0a0f',
+        surface: '#111118',
+        card: '#16161f',
+        border: '#222230',
+        accent: '#6c5ce7',
+        'accent-glow': '#a29bfe',
+        gold: '#f9ca24',
+        mind: '#6c5ce7',
+        body: '#00b894',
+        spirit: '#e17055',
+        vocation: '#0984e3',
+        text: '#e2e2e8',
+        'text-muted': '#8888a0'
+      }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap');
+* { font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif; }
+body { background: #0a0a0f; color: #e2e2e8; margin: 0; padding: 0; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0a0f; }
+::-webkit-scrollbar-thumb { background: #222230; border-radius: 3px; }
+.option-card {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+.option-card:hover { transform: translateY(-2px); border-color: #6c5ce7; background: rgba(108,92,231,0.06); }
+.option-card.selected { border-color: #6c5ce7; background: rgba(108,92,231,0.1); box-shadow: 0 0 24px rgba(108,92,231,0.15); }
+.fade-in { animation: fadeIn 0.5s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.slide-up { animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+.glow-text { text-shadow: 0 0 40px rgba(108,92,231,0.5); }
+.level-badge {
+  background: linear-gradient(135deg, rgba(108,92,231,0.15), rgba(162,155,254,0.08));
+  border: 1px solid rgba(108,92,231,0.3);
+  border-radius: 16px;
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef, useMemo } = React;
+
+// ==================== QUESTION BANK ====================
+const QUESTIONS = [
+  // --- MIND (6 questions) ---
+  {
+    id: 'mind_01', quadrant: 'mind',
+    question: '朋友聚会上，有人激烈地表达了一个你非常不认同的政治观点。大家都在看着你，你的第一反应是？',
+    scenario: '周五晚上，你和一群朋友在餐厅吃饭。话题不知怎么转到了一个敏感的社会议题上，一位平时很温和的朋友突然变得很激动……',
+    options: [
+      { id: 'a', text: '感到浑身不舒服，要么转移话题，要么事后私下跟亲近的朋友说”他今天怎么这么说”。回到家用手机搜索支持自己的观点的文章，觉得舒服多了。', level: 1.0 },
+      { id: 'b', text: '让自己冷静下来，在脑子里逐条分析他的论点哪里站得住脚、哪里有问题。也许还会追问几个关键问题来帮大家厘清讨论。”我不同意，但我想理解你为什么这么想。”', level: 2.0 },
+      { id: 'c', text: '我完全理解他的观点在特定背景下有其合理性。饭后甚至主动约他单独聊了聊，发现我们的分歧其实源于完全不同的生活经历——这反而让我对自己原有的立场有了更立体的认识。', level: 3.0 },
+      { id: 'd', text: '在心里微笑。每个人都在自己的旅程中，观点只是当前所处位置的自然表达。我既没有想要纠正他，也没有被冒犯——更多是好奇这场对话会把大家带向哪里。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'mind_02', quadrant: 'mind',
+    question: '最近你家里漏水需要修、工作项目接近截止日期、和伴侣的关系也有点紧张。你脑子里怎么理这些事？',
+    scenario: '周二早上，你打开手机看到三条消息：物业催缴费并说楼上漏水问题需要你配合、老板在问项目进度、伴侣发了条”我们最近需要谈谈”……',
+    options: [
+      { id: 'a', text: '头都大了。先回复了最紧急的（老板），然后打电话给家里长辈问漏水该怎么办，又给伴侣回了个”好的”但心里其实很烦躁。每件事对我来说是独立的麻烦，只能一件件应付。', level: 1.0 },
+      { id: 'b', text: '打开笔记本，列出每件事的优先级、时间线、需要的资源和可能的解决方案。给自己定了个周日”家庭日”来专门处理伴侣关系问题。我相信只要有清晰的计划，什么事都能解决。', level: 2.0 },
+      { id: 'c', text: '我注意到这三件事有一个共同根源——我最近把太多时间投入工作，忽略了家庭空间维护和关系滋养。先把漏水的事委托给物业（释放注意力），然后约伴侣今晚认真聊，这反而能让我在工作上也更安心。', level: 3.0 },
+      { id: 'd', text: '这些表面的混乱只是信号。静坐十分钟后，一切看起来都各就其位——家里的问题会自然找到修复的时机，关系中的”紧张”其实是深度沟通的前奏。没有什么是真正”出错”的。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'mind_03', quadrant: 'mind',
+    question: '昨晚你和伴侣大吵了一架，说了几句挺过分的话。今早醒来，你脑海里的”回放”是什么样的？',
+    scenario: '躺在床上，还没完全清醒，昨晚的争吵片段就开始在脑中闪现。你感到胸口还有点闷……',
+    options: [
+      { id: 'a', text: '越想越气——“明明是他/她先挑起的”——或者越想越后悔——“我怎么又说错话了”。脑子里反复回放对方说的某句伤人的话，或者在想象”当时我应该这么说”。', level: 1.0 },
+      { id: 'b', text: '开始复盘：这次争吵的触发点是什么？我为什么会反应那么激烈？以前有没有类似的模式？我在笔记本上写了几条”下次遇到类似情况可以做的不一样的事”。', level: 2.0 },
+      { id: 'c', text: '我注意到自己内心在”复盘”，但我不急着下结论。我同时看到了自己的受伤和对方的受伤——两种感受都是真实的。我还觉察到这次争吵背后藏着一个已经存在很久的模式，不是谁的”错”，而是一个需要被共同看见的东西。', level: 3.0 },
+      { id: 'd', text: '睁开眼，那些思绪像远方的云。我对伴侣只有柔软的感觉——不是”原谅”，因为本来就没有”被伤害”的实体。我起床泡了两杯咖啡，一切已经在新的早晨中重新开始了。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'mind_04', quadrant: 'mind',
+    question: '过年回家，七大姑八大姨围着你问：”你现在到底是做什么工作的？”——而你做的事情不太好解释。',
+    scenario: '除夕夜，饭桌上你二姨端着一碗饺子看向你：”你妈说你天天对着电脑，到底是什么工作啊？具体干什么的？能赚多少钱？”',
+    options: [
+      { id: 'a', text: '说了句”做互联网的”或者”搞IT的”，然后赶紧转移话题。”反正说了你们也听不懂”——心里这样想，但没说出来。也许让爸妈帮忙解释。', level: 1.0 },
+      { id: 'b', text: '”就好像你们厂里的质检员——我做的就是在软件上线之前看看它有没有问题，只不过我是用代码来检查。”用他们能理解的类比来认真回答。如果对方有兴趣，我会再深入一点。', level: 2.0 },
+      { id: 'c', text: '”二姨你还记得上次你说手机上买东西老是弹窗很烦吗？我的工作就是想办法让那个弹窗不要出现，或者让它更聪明——只在真正需要的时候才出现。”从她的生活经验出发来让她自己”get到”，聊完她觉得这工作挺有意义。', level: 3.0 },
+      { id: 'd', text: '我没有急于解释工作内容，而是先问了她一句”二姨你以前在厂里最享受做哪一部分的事？”——然后从她的热情出发建立连接。对话本身变成了两个人分享什么是”有意义的事”，工作头衔完全不是重点。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'mind_05', quadrant: 'mind',
+    question: '过去三年你一直在朋友圈和公司里大力推崇”早上5点起床改变人生”。最近偶然看到一项扎实的研究说早起对夜型人反而有害。你心里怎么想？',
+    scenario: '躺在床上刷手机，一篇文章标题跳出来：《大规模研究：强迫夜型人早起，长期损害认知功能》。你已经在朋友圈分享过至少十次早起的”成功秘诀”……',
+    options: [
+      { id: 'a', text: '快速划过去，心想”每个人的体质不一样，这篇文章样本肯定有问题”。第二天继续在群里发早起打卡。”反正对我来说是有效的，他们说他们的。”', level: 1.0 },
+      { id: 'b', text: '认真看了两遍——数据确实扎实。有点不舒服，但在公司例会上还是坦诚说了”最近看了一篇研究，早起可能不是适合所有人，我之前的建议可能太绝对了”。虽然有点尴尬，但不能因为面子就坚持错误的东西。', level: 2.0 },
+      { id: 'c', text: '不仅修正了自己的观点，还反思了过去三年里我”深信不疑”的其他生活建议——有多少是基于个人经验而非普遍规律的？我开始在分享时加上”这对我有效，但你需要找到自己的节奏”。这次经历让我整个”信什么”的系统都升级了。', level: 3.0 },
+      { id: 'd', text: '有趣。早起对我来说是一个阶段里很好的工具，对别人可能不是。这跟”是非对错”没关系——就像雨伞对雨天有用，对晴天是多余的。我对所有”信念”都持这种态度：它们是用具，不是身份。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'mind_06', quadrant: 'mind',
+    question: '下班高峰，你被堵在路上，手机没电了。导航显示还需要40分钟。这40分钟里，你的脑海里在发生什么？',
+    scenario: '周五晚高峰，高架桥上一片红色的尾灯。你的手机在连续播放几小时播客后终于黑屏了。车里突然变得很安静……',
+    options: [
+      { id: 'a', text: '烦躁。脑子里循环播放——“为什么每次都这么堵”、”早知道走另一条路”、”今天项目又被领导批了，我是不是不适合这份工作”、”前男友/女友最近好像过得不错，是不是当初不该分手”。越想越丧。', level: 1.0 },
+      { id: 'b', text: '本能地想拿手机，发现没电就算了。开始回顾今天的工作：哪个会效率高、哪个环节可以优化。顺便在脑中粗略规划下周的健身安排和周末要看的书。这40分钟不算高效，但至少想清楚了几件待办事项。', level: 2.0 },
+      { id: 'c', text: '注意到自己”想要找东西分散注意”的冲动，微笑了一下。没刻意想什么——看看窗外的夕阳、瞥一眼旁边车里的人、感受一下握着方向盘的手。偶尔有个念头飘进来（比如下周的旅行），停留一会儿又飘走了。堵车本身并不觉得难熬。', level: 3.0 },
+      { id: 'd', text: '这40分钟和任何其他40分钟一样——不”堵”，也不”顺”。广阔而宁静的觉知场域里，车流、灯光、轮胎的轻微震动、远处隐约的音乐声——一切都只是临时的风景。”我在堵车”这个念头本身也是风景的一部分。', level: 4.0 }
+    ]
+  },
+
+  // --- BODY (6 questions) ---
+  {
+    id: 'body_01', quadrant: 'body',
+    question: '下午三点，办公室空调嗡嗡响，你的电脑屏幕上还有三个未完成的任务。你的身体此刻是什么感觉？',
+    scenario: '你刚开完一个冗长的会议回到工位。午饭吃的盖浇饭好像有点油，窗外阳光正好但跟你没关系。你揉了揉眼睛，才三点……',
+    options: [
+      { id: 'a', text: '困得睁不开眼。下意识摸向抽屉里的速溶咖啡和饼干。腰有点酸但懒得站起来。心里想晚上一定要去跑个步，但知道大概率会在沙发上刷手机到凌晨。最近两个月好像一直是这样。', level: 1.0 },
+      { id: 'b', text: '站起来去茶水间接了杯温水，顺便做了几个深蹲。手环震了一下提醒我”久坐一小时”。我看了看今天的步数和午后的心率——数据还行。在便签上写了”晚上8点力量训练”，并把明天的午餐换成了沙拉。', level: 2.0 },
+      { id: 'c', text: '身体告诉我今天碳水吃多了所以有点犯困。我没纠结，下楼在园区走了十分钟晒了太阳。回来后喝了杯红茶，精力恢复到七八成。对我来说，保持状态不需要严密的”管理”——身体和我的配合已经很默契了。', level: 3.0 },
+      { id: 'd', text: '下午的困意只是能量自然的潮汐，不需要对抗也不需要顺从。我在工位上坐直，做了三次深呼吸，感觉整个上半身在微微发热。”困”这个词太粗糙了——这其实是注意力在要求向内转片刻。我给了它五分钟。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'body_02', quadrant: 'body',
+    question: '你在一个大项目上连续加了两个星期的班。朋友约你周末吃饭，你说”最近太累了”。他说”那你身体有什么反应吗？”——你会怎么回答？',
+    scenario: '晚上9点从办公楼出来，手机里12条未读消息。朋友发来一句：”你这状态看起来不太对，身体还好吗？”',
+    options: [
+      { id: 'a', text: '”还好吧，就是有点累。”但其实已经连续三天头痛，咖啡喝到胃不舒服，嘴角还长了疱疹。没太当回事——项目完了”补一觉就好了”。至于这些信号具体意味着什么，我没细想过。', level: 1.0 },
+      { id: 'b', text: '”我在监控着。”翻开手机给他看——睡眠分数掉了12%，HRV降到了红灯区。”我已经开始补充镁和B族维生素，每天中午强制自己散步20分钟。再撑一周应该能稳住。”不过说实话，数据再往下掉我就有点担心了。', level: 2.0 },
+      { id: 'c', text: '”其实还好，我觉得身体比以前聪明了。”昨晚我梦见自己在爬山然后腿抽筋——早上醒来就意识到最近确实需要更多走动而不是久坐。今天换了站立办公，午饭选择了清淡的汤面而不是炸鸡。身体给的信号我都收到了——不需要等到数据报警。', level: 3.0 },
+      { id: 'd', text: '”身体和精神的分界线其实没你想的那么明显。”我没有在”扛”，也没有在”恢复”——这个密集工作期本身就是完整的体验。身体不是机器，它跟我的内在状态实时共振。信任这种共振比监控任何指标都重要。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'body_03', quadrant: 'body',
+    question: '凌晨一点，你还在刷手机。明天有一个重要的客户演示，8点就要到公司。关于睡眠，你真实的模式是？',
+    scenario: '这已经是你这周第三次”熬夜”了。不是因为工作——只是因为白天太忙，晚上终于有了属于自己的时间。你告诉自己”再看一集就睡”……',
+    options: [
+      { id: 'a', text: '熬夜是我的常态。周末狠狠补觉到中午，周一还是困。闹钟设了五个，每隔十分钟响一次。有时候周末甚至不知道自己几点睡的——刷着刷着天就亮了。咖啡是救命稻草。', level: 1.0 },
+      { id: 'b', text: '我在手机上设了晚上10:45的”就寝提醒”。卧室用了遮光窗帘和白噪音机，睡前两小时开始戴蓝光眼镜。手表每天给我看深睡/浅睡占比。虽然偶尔还是会破戒，但整体上睡眠被当作一个需要持续优化的KPI。', level: 2.0 },
+      { id: 'c', text: '我白天运动和工作都很充分，晚上9点以后身体自然会犯困。睡前半小时不碰手机已经不需要”意志力”——更像身体的自发下沉。多数日子不需要闹钟也能在7点左右醒来。偶尔熬夜也无所谓，身体会自动调整回来。', level: 3.0 },
+      { id: 'd', text: '对我来说，睡眠和清醒不是”切换”，而是同一条河流的缓急不同。”睡着”时仍有一种透明的觉知存在。”睡得好不好”这种评判已经不太有意义——每种状态都有它的品质，而底层始终是安定的。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'body_04', quadrant: 'body',
+    question: '你在机场，航班突然取消，明早的重要会议肯定赶不上了，行李还丢了。你的身体怎么反应？',
+    scenario: '广播里传来你的航班号，后面跟着”抱歉地通知您”。你跑去行李查询处排了二十分钟的队，被告知行李可能在另一个城市。你看了看表——凌晨12点。',
+    options: [
+      { id: 'a', text: '整个人瞬间绷紧——太阳穴突突跳，手心出汗。冲着地勤发了火（事后有点后悔）。在机场长椅上坐了一夜，几乎没睡着。第二天开会时声音都是哑的，脑袋一片混沌。后面整整一周都觉得没缓过来。', level: 1.0 },
+      { id: 'b', text: '我深吸一口气——“抱怨解决不了问题”。立刻打开手机查备用航班、附近的酒店，同时给同事发了消息让他们做好我远程接入的准备。找了个安静的角落做了一个5分钟的冥想。虽然心里还是烦躁，但身体没到”崩”的程度。', level: 2.0 },
+      { id: 'c', text: '身体感到一阵轻微的肾上腺素涌上来——我注意到它，然后让它流过去。帮旁边一个同样延误的老太太联系了她的家人。在机场里走了几圈活动了身体。凌晨两点在椅子上那种”半睡半醒”的状态其实还挺奇妙。第二天虽然有点乏，但全程头脑清醒。', level: 3.0 },
+      { id: 'd', text: '这一切——航班、行李、会议、身体——都只是流动的风景。我坐在机场的椅子上，享受着这意外的”深夜独处”。时间表的打乱揭示了自己对”按计划进行”的隐性执着，而放下后反而有种奇妙的自由。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'body_05', quadrant: 'body',
+    question: '同学聚会上，你发现有些同龄人看起来老了十岁，而另一些几乎没变。去洗手间时你在镜子里看了一眼自己。你在想什么？',
+    scenario: '毕业十五年聚会。老班长有了啤酒肚和白发，当年的体育委员居然拄了拐杖。但角落里那个当初不起眼的同学现在看起来比实际年龄年轻不少。你喝了口酒，起身去洗手间……',
+    options: [
+      { id: 'a', text: '看着镜子叹了口气。”岁月不饶人啊”——眼角的皱纹、开始后退的发际线。想起朋友圈里那些医美广告，有一瞬间动了念头。但很快又觉得”到这个年纪大家都差不多”，毕竟”老了就是老了”。', level: 1.0 },
+      { id: 'b', text: '其实我心里已经在盘算：那个状态好的同学应该是有系统性的抗衰方案。回家后翻了翻他的朋友圈——果然，间歇性断食、力量训练、冷暴露。我在购物车里加了一堆补剂和一本长寿科学的书。”衰老不是认命，是需要攻克的项目。”', level: 2.0 },
+      { id: 'c', text: '我看着镜子里的自己——那些纹路和变化不是”衰败”的痕迹，而是经历的沉淀。我最近确实在调整训练方式，更注重柔韧性和恢复，而不是一味追求重量。身体在每个年龄段有不同的表达，而我现在比二十岁时更了解它、更爱它。', level: 3.0 },
+      { id: 'd', text: '镜中的面孔和十五年前的面孔——哪个是”我”？其实都不是。所有这些形态都是临时的、流转的。老和年轻只是心智给生命形态贴的标签。真正的生命力不在细胞的年轻程度上——而在每一个片刻与生命本身的同步中。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'body_06', quadrant: 'body',
+    question: '一月份，朋友圈突然被”新年健身打卡”刷屏。你的同事也问你要不要一起报个CrossFit班。你关于运动和身体活动的真实日常是？',
+    scenario: '新的一年，健身房到处是促销，办公室里大家在讨论各种训练营。你也在思考自己的运动习惯……',
+    options: [
+      { id: 'a', text: '每年都有一阵冲动。办过瑜伽卡（去了四次）、买过跑步机（现在用来挂衣服）、下载过健身App（早已过期没续费）。每次看到别人的变化会焦虑一阵，但坚持最难。运动对我来说一直是一件”需要意志力才能做”的事。', level: 1.0 },
+      { id: 'b', text: '我有一套比较成熟的训练系统——力量训练按周期化安排，有氧和HIIT穿插，配合饮食周期和补剂。会追踪体脂、肌肉量、最大重量等数据。运动对我来说是自我优化体系的核心组件之一，跟投资理财一样需要科学方法。', level: 2.0 },
+      { id: 'c', text: '运动对我来说不再是”锻炼时间”。上下班骑自行车、周末爬山、平常在小区里拉伸和做一些自重训练。我听起来不像一个”健身达人”，但活动是自然的——身体需要动的时候就会动，不会去计算”今天到底算不算练过了”。', level: 3.0 },
+      { id: 'd', text: '身体的活动是生命力最直接的表达——弯腰捡起一片叶子、跟着音乐晃动身体、或者只是站着感受地面的反作用力。”运动”和”不运动”的二分法太粗糙了，心跳、呼吸、微小的身体调整——这些一直在发生。', level: 4.0 }
+    ]
+  },
+
+  // --- SPIRIT (6 questions) ---
+  {
+    id: 'spirit_01', quadrant: 'spirit',
+    question: '你最好的朋友放了你鸽子——这已经是近两个月来的第三次了。你拿着两张已经买好的电影票，心里怎么想？',
+    scenario: '周六晚上，你在电影院门口等了二十分钟。发消息过去，对方回了句”天啊对不起我完全忘了，家里小孩突然有事”。你想起来上个月约饭他也临时取消过……',
+    options: [
+      { id: 'a', text: '虽然嘴上说了”没事没事”，但心里非常不舒服。不是生气，是那种”你看你就是不重要”的自我怀疑。电影也不想看了，回家路上开始胡思乱想其他朋友是不是也都不太在乎我。也许我该多发几条朋友圈让他们知道我也有精彩的生活。', level: 1.0 },
+      { id: 'b', text: '有点失望，但没到伤心的程度。给自己买了杯奶茶，一个人看完了电影。回家后打开日记写道：”我需要反思的是——我是不是在友谊中付出和期待的平衡出了问题？我是否清晰地表达了我的需求？”下周末约了另一个朋友，但这次提前确认了两次。', level: 2.0 },
+      { id: 'c', text: '完全理解。他有实际困难，我也不是每时每刻都靠谱。我用这突然空出来的两小时好好地享受了一个人的电影时光，还给妈妈打了个电话聊了聊。友谊对我来说不是”约了就得来”的契约，而是各自独立流动的人生中偶尔交汇的溪流。这次没交汇上，下次会的。', level: 3.0 },
+      { id: 'd', text: '真实的情况是——我既没有失望，也没有刻意”理解”。”被放鸽子”这个标签在此刻其实不太适用。一切发生的都是应该发生的，关系的远近亲疏只是现象层面的波动。在更深的地方，我和他一直是有连接的。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'spirit_02', quadrant: 'spirit',
+    question: '一位亲近的长辈突然离世了。葬礼结束后的那个深夜，你一个人坐在阳台上。你在想什么？',
+    scenario: '葬礼上来了很多人。你看到了很多年没见的亲戚，也听到了很多关于这位长辈你从来不知道的事情。现在一切都安静下来，只有窗外的风声……',
+    options: [
+      { id: 'a', text: '很难受，甚至有点害怕。想到自己有一天也会躺在那里——然后什么都没有了。不敢往下想，赶紧打开手机刷了几个搞笑视频让自己转移注意。明天去找师傅烧柱香或者去庙里拜拜，让自己心里踏实一点。', level: 1.0 },
+      { id: 'b', text: '我在思考这件事的”意义”。如果生命终将结束，那在有限的这些年里我到底想要完成什么？拿出手机翻了翻自己的五年计划——那些目标在死亡面前好像突然有点苍白。死亡是一个需要被严肃对待的哲学问题，而我还没有找到满意的答案。', level: 2.0 },
+      { id: 'c', text: '这位长辈的离世给了我一件很珍贵的礼物：让我意识到”活着”这件事的紧迫感和轻盈感其实是一体两面。死亡不是生命结束后才发生的——它是一面始终挂在背后的镜子。正因为明天可能是最后一天，今天的夕阳才那么好看。我感激这个深夜的所有感受。', level: 3.0 },
+      { id: 'd', text: '阳台上的微风、远处的狗叫声、手边茶杯里升起的热气——“生”和”死”此刻都在这一个片刻里完整地存在着。长辈并没有真正”离开”，只是形态变了。我和他其实从未被”生”与”死”的边界分开过。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'spirit_03', quadrant: 'spirit',
+    question: '你站在山顶，刚完成了三个小时的徒步。风吹过来，脚下是绵延的群山。这一刻你感受到什么？',
+    scenario: '你一个人爬到了山顶。手机信号很弱，索性关了。坐在一块石头上，喝着保温杯里的热茶。云在脚下，天很近……',
+    options: [
+      { id: 'a', text: '赶紧拿出手机拍了好多张照片。调了滤镜发朋友圈”山顶的空气真好！”。等了五分钟看有没有人点赞。下山后跟朋友说”那个地方超震撼，你一定也要去”。但回来后没几天就回到了日常的忙碌中，那种开阔的感觉很快就淡了。', level: 1.0 },
+      { id: 'b', text: '静静地坐了很久。拿出随身带的笔记本写了几行字——关于最近一些困惑的事情，在山顶突然有了新的角度。这些”高峰体验”对我来说很重要——它们像是一扇通往更大视角的窗户。我有意识地在生活中保留这些”窗口时刻”。', level: 2.0 },
+      { id: 'c', text: '没有特别”震撼”——但心里有一层深沉的安定。这片山和我身体里的呼吸没有什么分别。意义不是山顶赋予我的——是日常生活的每一个细节都在涌动着同一种生命力。山顶只是让我更容易注意到它。下山后，那种连接感并没有消失。', level: 3.0 },
+      { id: 'd', text: '没有”我”在看山——山在看着自己。这个身体、这块岩石、飘过的云——都是同一个”在”在不同形式里的舞蹈。不需要”努力感受连接”，因为从未真正分离过。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'spirit_04', quadrant: 'spirit',
+    question: '你所在的项目搞砸了——产品上线出了问题，客户非常不满，损失不小。其中有一部分确实是你判断失误导致的。团队复盘会上，轮到你了。',
+    scenario: '会议室里气氛沉重。领导脸色不太好，四个同事都发过言了，基本都在说”市场变化太快”或者”跨部门协作有问题”。你知道自己当时坚持的那个方案是本次失败的重要原因之一。大家的目光转向了你……',
+    options: [
+      { id: 'a', text: '手心出汗。避重就轻地说了句”各部门配合确实有改进空间”——跟其他人的论调差不多。没有主动提自己的失误。会后心里一直堵着，害怕哪天有人把责任推到自己头上。也许该私下找领导解释一下，但又怕越描越黑。', level: 1.0 },
+      { id: 'b', text: '深吸了一口气，说：”我负责的那部分方案设计确实有盲区，这个责任我承担。我复盘了三个具体的决策失误，已经在整理一份改进清单，下次评审机制会更严格。”虽然很难开口，但藏着掖着对自己和对团队都不好。这件事说到底是一个需要被修复的问题。', level: 2.0 },
+      { id: 'c', text: '我坦诚地分享了自己的失误，但没有陷入自责。”当时我做出那个判断是基于我们拥有的信息和时间压力。回头看不完美，但我不会因此否定自己的能力。这次失败教会我的三个教训，也许对团队其他人也有参考价值。”我的坦然让会议室气氛松弛了很多，后来好几个同事也分享了他们原本不敢说的话。', level: 3.0 },
+      { id: 'd', text: '在开口之前那一瞬间，我观察到了内心那个微小而熟悉的”自我保护”冲动——然后它消散了。说出来的话没有防御也没有刻意”勇敢”。错误和成功一样，都是经由同一个”我”流动过的体验。我分享的与其说是”失误”，不如说是这次体验里浮现的洞见。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'spirit_05', quadrant: 'spirit',
+    question: '你被公司裁员了——一份做了五年的工作，说没就没了。头三天你整个人是懵的。接下来的几周，你怎么消化这件事？',
+    scenario: 'HR说完”公司结构调整”后，你回到工位收拾东西。同事们的目光有的同情有的躲闪。你抱着一个小纸箱走进电梯，不知道自己现在是什么心情……',
+    options: [
+      { id: 'a', text: '第一周基本躺沙发上刷招聘App，越刷越焦虑。觉得自己被背叛了，凭什么是我？给几个朋友发了很长的吐槽微信。有时候想哭哭不出来，有时候突然暴怒。不知道接下来该怎么办——可能找一份差不多的工作先做着吧，反正打工就是这么回事。', level: 1.0 },
+      { id: 'b', text: '给了自己两天消化情绪，然后启动了”危机应对模式”。更新简历、统计存款能支撑几个月、梳理人脉谁可能推荐机会、报名了一个行业认证课程。这次裁员是公司的问题，但我也需要反思自己的核心竞争力是否足够。制定了三个月的求职计划，按周拆解了里程碑。', level: 2.0 },
+      { id: 'c', text: '失业的冲击是真的，但与此同时我有一种奇怪的自由感。这份工作其实早就不适合我——只是我一直没有勇气主动离开。被裁反而是一脚踹开了门。我开始认真思考”我到底想用接下来的五年解决什么问题”，而不只是”下一份工作在哪里”。这次经历迟早会成为我个人叙事中”转折点”那章的开头。', level: 3.0 },
+      { id: 'd', text: '没有受害者，也没有”我应该振作”的压迫感。流动——生命在通过”被裁”这个形式推着我转向新的方向。每一份工作、每一个人、每一个阶段的开始和结束——都是同一个节奏的不同拍子。我在纸箱被抱进电梯的那个瞬间就感受到了一种深刻的完整。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'spirit_06', quadrant: 'spirit',
+    question: '你最近搬到了一个新城市，除了同事之外几乎不认识任何人。周末变得很安静。你怎么看待”社交圈”这件事？',
+    scenario: '这是你独自到新城市的第三个周末。冰箱里有菜，天气不错，但你突然发现自己不知道要把这周六下午”发给谁”。手机上除了工作群和外卖App没有新消息……',
+    options: [
+      { id: 'a', text: '这感觉有点不好受。周末一个人过很不习惯，以前的圈子都在老家。想融入新圈子但不知道怎么开始——去参加活动怕尴尬，加群也不知道说什么。可能随缘吧，等公司团建或者同事介绍。独处让我有点焦虑。', level: 1.0 },
+      { id: 'b', text: '独处对我是有价值的资源期——但社交也是需要”建设”的。报名了一个周末徒步俱乐部和一场行业分享会。加入了两个本地微信群。社交圈对我是需要主动经营的资产：输入新的信息、拓展合作机会、找到能互相成就的人。', level: 2.0 },
+      { id: 'c', text: '我觉得很自在——一个人的周末也是完整的。与此同时，我也自然地开始在这个城市里编织新的连接：帮邻居搬了次东西、在咖啡馆认识了一个同行的朋友、带楼下的小孩打了几次乒乓球。我不在”社交”，我在”生活”——连接会自然地发生在我把注意力放在他人身上的时候。', level: 3.0 },
+      { id: 'd', text: '”圈子”这个概念对我来说已经不怎么适用了。我和一棵树聊天、和陌生人对视微笑、和远方的父母通五分钟电话——这些都是同样品质的连接。孤独和热闹都只是社交标签，而真实与万物同在。”融入新城市”不是一个需要完成的任务——我只要在这里，就已经是这里的一部分。', level: 4.0 }
+    ]
+  },
+
+  // --- VOCATION (6 questions) ---
+  {
+    id: 'voc_01', quadrant: 'vocation',
+    question: '周日晚上七点。外面的天暗下来了。你想到明天是周一，内心深处最先浮现的感觉是什么？',
+    scenario: '周末过得很充实——看了电影、见了好友、睡到自然醒。现在坐在沙发上，刚收拾完晚饭的碗筷。手机日历推送：”明天9:00 周会”……',
+    options: [
+      { id: 'a', text: '一阵熟悉的沉闷感涌上胸口。”又要上班了。”脑子里开始闪过周一的会议、那个难缠的客户、还有上周没做完的报表。算了一下离下一个长假期还有多久——四个月。打开外卖软件点了杯奶茶来安抚自己。周一早上一定会按掉至少两个闹钟。', level: 1.0 },
+      { id: 'b', text: '有点小抗拒，但打开电脑看了一下下周的OKR，调整了三个任务的优先级。我给自己设了一个明确的”本周目标”——这周要是能把那个新技能学完、项目推进到第二阶段，年底晋升应该能稳住。上班还是不上班不重要，重要的是我在上升。', level: 2.0 },
+      { id: 'c', text: '说实话，我不是特别在意”周一”还是”周日”——手头在做的事情是我自己选的，是我真的想解决的问题。明天早上有场用户访谈是我这周最期待的行程。当然也有繁琐的事务要处理，但整体来说，我的”工作”和”生活”分享同一套热情。', level: 3.0 },
+      { id: 'd', text: '”工作”这个标签其实已经没什么意义了。明天我会见一些人、做一些事——有些被称为”工作”，有些被称为”生活”，但都只是生命流经我的不同方式。创造价值就像呼吸——没有”该”和”不该”之分。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'voc_02', quadrant: 'vocation',
+    question: '公司发了一笔意料之外的奖金——五万块钱。你的第一反应是什么？这笔钱会怎么处理？',
+    scenario: '银行App弹出一条入账通知。比你预期的季度奖金多了不少。你反复确认了一下数字，确实是五万块。现在这笔钱安静地躺在你的账户里……',
+    options: [
+      { id: 'a', text: '开心！但紧接着是一阵隐隐的焦虑——“是不是公司算错了？”想给自己买点什么犒劳一下，但又不舍得花太多。最后可能一半存起来（放在余额宝里），一半用来还信用卡和添置几件早就想买但一直犹豫的东西。花钱的时候总觉得有点负罪感。', level: 1.0 },
+      { id: 'b', text: '在脑中立刻分配好了：30%定投指数基金、25%报名那门一直想学的课程（对自己的投资）、20%放入旅行储蓄账户、剩下的作为日常消费提升。钱是需要被指挥的士兵——每一块都应该有明确的任务。目标是让资产曲线稳步向上。', level: 2.0 },
+      { id: 'c', text: '挺好的。给父母转了一部分，投了一部分到一个小项目的试验中，剩下的计划在接下来的旅行中用掉。钱到我这里就像流水——来了，然后被引导到需要的地方去。我没有太多”留”或”花”的纠结，因为它一直在一个健康的流动循环里。', level: 3.0 },
+      { id: 'd', text: '数字变了一下。然后继续过我的日子。给我的影响不超过三秒。钱是能量流动的某种度量——但跟我真正的充实感没什么关系。它来了，它走了，都是可以的。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'voc_03', quadrant: 'vocation',
+    question: '你做了一个大胆的决定：休一个月无薪假，去云南/西藏/或者干脆哪里都不去。这一个月，你的”收入”会怎么样？',
+    scenario: '你过去五年几乎没有真正地停下来过。这次你终于下定决心请了长假。同事问你”你不怕断了收入吗？”你笑着摇摇头，但心里清楚这确实是个问题……',
+    options: [
+      { id: 'a', text: '收入完全停掉。我已经提前算好了这个月的固定开销——房租、吃饭、社保，得靠之前的积蓄撑着。有点紧张说实话，一个月后回来还是要继续上班的。假期很好，但回来后还是得面对现实。', level: 1.0 },
+      { id: 'b', text: '基础工资没了，但我有投资组合的被动收入和之前接的两个外包项目的尾款。加起来可以覆盖日常开销的六七成。我还带了一些学习资料，打算利用这一个月考个证书，回来后可以谈涨薪。不算”白漂”，是一个有明确ROI的投资型休假。', level: 2.0 },
+      { id: 'c', text: '我不在公司的这一个月，我的课程产品还在自动销售，之前的咨询项目也有持续的分成。钱在进账，但不需要我”上班”。更重要的是——这一个月自由探索带来的创意和能量，远远超过少拿的那点工资。我的价值创造和我”坐在哪个办公室”早就没关系了。', level: 3.0 },
+      { id: 'd', text: '收入停不停不是我最关心的。我为这个世界创造的价值——那些被我帮助过的人、我留下的思考和作品——都在持续地演化。”我”不在场，但它们还在生长。至于是不是有钱入账，那只是财务层面的一个小维度。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'voc_04', quadrant: 'vocation',
+    question: '一个猎头给你推了一个机会：一家高速成长的创业公司，薪资涨30%，但行业全新、团队只有20人、稳定性不如你现在的大公司。你怎么做这个决定？',
+    scenario: '你在现在的公司呆了快四年了——稳定、熟悉、流程成熟（有时候可能是太成熟了）。这家创业公司的CEO亲自跟你视频面试了，你能感受到那种”打江山”的兴奋感，但也嗅到了风险。你需要在一周内给答复……',
+    options: [
+      { id: 'a', text: '问了爸妈（他们说”大公司稳定别瞎折腾”）、问了几个老同事（他们也说”现在外面不好混”）。我觉得有道理——虽然现在工资不算高，但起码不愁裁员。给猎头回消息说”暂时不考虑了”。心里有个小小的声音问”万一呢”，但很快压下去了。', level: 1.0 },
+      { id: 'b', text: '拉了张Excel表：薪资涨幅、行业前景、风险敞口、期权稀释、学习曲线、退出价值。每一项都打了分。创业公司的风险是真实存在的——但如果能把这段经历打造成我的”投资组合”中的高beta资产，即使项目失败，我的履历和行业认知也会上一个台阶。不管怎么选，这是我的决定，我自己承担。', level: 2.0 },
+      { id: 'c', text: '表格当然做了——但在最后一天我选择静下来感受自己的直觉。哪个选择让我早上醒来更兴奋？不是”哪个更安全”甚至不是”哪个更有钱”，而是”哪个让我想解决的那组问题更有意思”。这家创业公司做的事恰好跟我过去四年最困扰的一个行业痛点吻合——我能把”痛过”变成”创造”。这才是让我下定决心的那一下。', level: 3.0 },
+      { id: 'd', text: '决定几乎不需要”做”——它已经是清晰的。不是”我选择了”这个方向，而是这个方向已经在那里，我只是认出了它。所有分析、数据、建议——都只是帮助头脑跟上一个早已在更深层面完成的认取。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'voc_05', quadrant: 'vocation',
+    question: '周末整理旧物，你翻到了十年前的日记本和几张获奖证书。你突然想到一个问题：”如果有一天我不在了，我能给这个世界留下什么？”',
+    scenario: '阁楼的纸箱里有时光的味道。你坐在地板上，翻着过去的痕迹。窗外的树跟你十年前搬到这里时差不多高。你意识到自己其实从来没认真想过”遗产”这件事……',
+    options: [
+      { id: 'a', text: '好像真的没想过。我一个普通人能留下什么”遗产”呢？有套房子、有些存款，以后给孩子吧。至于更大的东西——那是伟人和有钱人的事。我现在的主要任务是还房贷、让孩子上好学校。想太多这种问题反而会焦虑。', level: 1.0 },
+      { id: 'b', text: '我在心里盘点了一下——这几年建立的事业基础、积累的行业影响力、组建的团队。这些东西如果精心维护，可以持续产生价值很长一段时间。我给自己定了个目标：三年内搭建一个能独立运作的业务体系，作为我最重要的”作品”。', level: 2.0 },
+      { id: 'c', text: '我意识到最重要的遗产不是”东西”——是我帮助过的人现在能帮助更多的人。我带的三个年轻同事现在都在自己的领域独当一面，我投资的两个小项目正在创造本地就业。如果有一天我不在了，这些被激活的可能性会继续演化。我的存在已经像涟漪一样扩散到我看不见的地方。', level: 3.0 },
+      { id: 'd', text: '”留下”这个概念的前提是”我曾在这里”是某种单独的存在——而它从来都不是。每一个片刻都已经是永恒——不需要积攒任何东西来”超越死亡”。所有的”作为”都是生命在与它自己互动。但我理解这个问题对大多数人的意义——它提醒人们连接到一个更大的时间尺度。', level: 4.0 }
+    ]
+  },
+  {
+    id: 'voc_06', quadrant: 'vocation',
+    question: '你负责的业务每个月都会出现同一个问题——客户投诉说发货信息更新不及时。上个月你加班手动了补救，这个月又来了。你怎么办？',
+    scenario: '月底总结会上，客服团队又一次提到同样的投诉类型——跟三个月前一模一样。你当时处理了那一批订单，但现在麻烦又回来了。老板看着你问：”这个问题能永久解决吗？”',
+    options: [
+      { id: 'a', text: '按上次的做法再来一遍——手工核对、逐个修正。这次也写了一个操作文档，万一以后还有其他人可以参照。其实我觉得根本原因是物流那边的系统太旧了——但那是物流部门的事，我这边只能在自己的环节尽力补救。', level: 1.0 },
+      { id: 'b', text: '花了一个下午做了根因分析：不是物流的问题也不是我们部门的问题，是两个系统之间的数据接口有延迟。我设计了临时自动化脚本做校验和补偿，也写了一封详细的邮件给IT和物流部门，建议升级中间件——并附上了成本估算和时间线。', level: 2.0 },
+      { id: 'c', text: '不仅修复了当前的数据同步问题，还拉上客服、物流和IT开了个跨部门工作坊。”每次出现重复性问题，说明我们缺少一个让问题被看见的机制。”我们共同设计了一个异常预警系统——订单状态一旦超时就会自动升级到负责人的待办列表。我后续又帮另外两个部门发现了类似的”重复性问题”模式。', level: 3.0 },
+      { id: 'd', text: '我和几个负责人坐下来不是谈”发货投诉”，而是谈”为什么我们组织的信息流动会产生这些盲点”。追溯到更根本的层面——是公司文化中最前端的人不敢暴露问题。我们在不指责的前提下让大家分享各自最棘手的”反复性问题”。两周后，三个不相关的部门都自发组建了类似的对话。结构自下而上地开始自我修正。', level: 4.0 }
+    ]
+  }
+];
+
+// Shuffle options within each question so levels are not in order
+(function shuffleOptions() {
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+  QUESTIONS.forEach(q => shuffle(q.options));
+})();
+
+// --- Archetype Definitions ---
+const ARCHETYPES = {
+  workaholic: {
+    name: '工作狂', en: 'The Workaholic',
+    description: 'Vocation象限极度发达，以牺牲其他所有象限为代价。你用外在成就来填充内在的空虚。',
+    transformation: '委派20%的工作 → 投资于Body（身体恢复）→ 发现Spirit（关系与意义）→ 整合Mind（意识觉察）。你不是你的工作。',
+    condition: (s) => s.vocation >= 2.5 && s.body <= 1.8 && s.spirit <= 1.8
+  },
+  seeker: {
+    name: '求道者', en: 'The Seeker',
+    description: 'Spirit象限过度发展，沉浸在灵性追求中但缺乏现实根基。理想丰满，落地苍白。',
+    transformation: '选择一个核心修行 → 持续90天 → 扎根于Vocation（将灵性智慧转化为实际价值）→ 强化Body（让身体成为灵性的根基）。',
+    condition: (s) => s.spirit >= 2.5 && s.vocation <= 1.8 && s.body <= 1.8
+  },
+  optimizer: {
+    name: '优化狂', en: 'The Optimizer',
+    description: 'Mind象限过度发展——无尽的研究、完美的系统、分析瘫痪。所有的理解都停留在大脑中，没有落地。',
+    transformation: '先发布一个不完美的作品 → 从真实反馈中学习 → 与他人建立连接 → 将知识转化为体验。停止准备，开始行动。',
+    condition: (s) => s.mind >= 2.5 && s.vocation <= 1.8 && s.body <= 1.8
+  },
+  athlete: {
+    name: '身体至上者', en: 'The Athlete',
+    description: 'Body象限过度发展——每天3小时训练、极致的身材管理、体能优化，但认知、情感和意义维度严重滞后。',
+    transformation: '开始训练他人 → 研究方法论 → 探索生命的意义层面 → 将身体智慧转化为对其他人的价值。',
+    condition: (s) => s.body >= 2.5 && s.mind <= 1.8 && s.spirit <= 1.8
+  },
+  drifter: {
+    name: '漂流者', en: 'The Drifter',
+    description: '四个象限均未充分发展——没有一致的行动系统，不断重新开始，缺乏持续性和深度。',
+    transformation: '只选择一个象限 → 承诺90天的专注建设 → 打下第一个坚实的基础 → 然后缓慢扩展到第二个象限。先找到你的第一个支点。',
+    condition: (s) => s.mind <= 1.8 && s.body <= 1.8 && s.spirit <= 1.8 && s.vocation <= 1.8
+  },
+  specialist: {
+    name: '专精者', en: 'The Specialist',
+    description: '单一象限达到精通水平，但其他领域停留在婴儿阶段。成功是脆弱的，因为其他象限的缺失随时可能导致崩塌。',
+    transformation: '将你最擅长象限的方法论应用到最薄弱的象限 → 找到交叉协同效应 → 逐步整合。利用你的优势来修复你的弱点。',
+    condition: (s) => {
+      const scores = [s.mind, s.body, s.spirit, s.vocation];
+      const max = Math.max(...scores);
+      const others = scores.filter(x => x !== max);
+      return max >= 2.5 && others.some(x => x <= 1.5) && !ARCHETYPES.workaholic.condition(s) && !ARCHETYPES.seeker.condition(s) && !ARCHETYPES.optimizer.condition(s) && !ARCHETYPES.athlete.condition(s);
+    }
+  },
+  balanced: {
+    name: '均衡发展者', en: 'The Balanced Developer',
+    description: '四个象限呈现相对均衡的发展状态。你可能不算是任何单一领域的世界级专家，但你拥有多维度的抗风险能力和整体生命品质。',
+    transformation: '选择1-2个你最热爱的象限进行深耕，同时维持其他象限的底线水平。均衡是优势——现在在你最有热情的方向上追求卓越。',
+    condition: () => true // fallback
+  }
+};
+
+const METATYPES = {
+  executive: {
+    name: '高管型', en: 'The Executive',
+    quadrants: ['mind', 'vocation'],
+    strengths: '战略思维、系统构建、价值创造',
+    weaknesses: '情感盲点、身体忽视、意义缺失',
+    path: '增加Body以维持长期续航力，增加Spirit以获得深层目标感'
+  },
+  warrior_monk: {
+    name: '武僧型', en: 'The Warrior Monk',
+    quadrants: ['body', 'spirit'],
+    strengths: '自律修行、具身临在、服务导向',
+    weaknesses: '财务困境、认知简单、市场幼稚',
+    path: '增加Vocation以获取资源，增加Mind以增强复杂性处理能力'
+  },
+  professor: {
+    name: '教授型', en: 'The Professor',
+    quadrants: ['mind', 'spirit'],
+    strengths: '深度理解、意义构建、智慧培养',
+    weaknesses: '身体脆弱、财务不稳、执行乏力',
+    path: '增加Body以提升生命活力，增加Vocation以实现落地执行'
+  },
+  entrepreneur: {
+    name: '创业者型', en: 'The Entrepreneur',
+    quadrants: ['body', 'vocation'],
+    strengths: '执行爆发力、市场成功、能量充沛',
+    weaknesses: '思维肤浅、关系贫乏、意义赤字',
+    path: '增加Mind以获得深度，增加Spirit以建立真正的连接'
+  },
+  titan: {
+    name: '泰坦型', en: 'The Titan',
+    quadrants: ['mind', 'body', 'vocation'],
+    strengths: '强力执行、战略主导、资源丰沛',
+    weaknesses: '精神空虚、关系贫乏',
+    path: '增加Spirit以注入意义与深层连接——否则一切成就最终会感到空洞'
+  },
+  sage_operator: {
+    name: '贤哲操盘手', en: 'The Sage Operator',
+    quadrants: ['mind', 'spirit', 'vocation'],
+    strengths: '智慧策略、有意义的工作、系统影响力',
+    weaknesses: '身体脆弱、能量受限',
+    path: '增加Body以支撑持续的高水平输出——否则身体会成为你的瓶颈'
+  },
+  embodied_mystic: {
+    name: '具身行者', en: 'The Embodied Mystic',
+    quadrants: ['body', 'spirit', 'vocation'],
+    strengths: '落地服务、可持续修行、充沛能量',
+    weaknesses: '认知局限、策略盲点',
+    path: '增加Mind以提升系统思维和复杂性导航能力'
+  },
+  renaissance: {
+    name: '文艺复兴人', en: 'The Renaissance Human',
+    quadrants: ['mind', 'body', 'spirit', 'vocation'],
+    strengths: '流动性整合、自然平衡、毫不费力的卓越',
+    weaknesses: '可能缺乏任何单一领域的极致专精',
+    path: '在所有象限维持整合的同时，选择你最热爱的方向进行深度专精'
+  }
+};
+
+// --- Helper: get level label ---
+function getLevelLabel(score) {
+  if (score >= 3.5) return { level: 'Level 4.0', title: '进化者 (Evolutionary)', color: '#a29bfe' };
+  if (score >= 2.5) return { level: 'Level 3.0', title: '综合者 (Synthesist)', color: '#6c5ce7' };
+  if (score >= 1.5) return { level: 'Level 2.0', title: '个体者 (Individualist)', color: '#0984e3' };
+  return { level: 'Level 1.0', title: '遵循者 (Conformist)', color: '#636e72' };
+}
+
+function getQuadrantLabel(q) {
+  const map = { mind: 'Mind', body: 'Body', spirit: 'Spirit', vocation: 'Vocation' };
+  return map[q] || q;
+}
+function getQuadrantNameCN(q) {
+  const map = { mind: '心智', body: '身体', spirit: '精神', vocation: '事业' };
+  return map[q] || q;
+}
+function getQuadrantColor(q) {
+  const map = { mind: '#6c5ce7', body: '#00b894', spirit: '#e17055', vocation: '#0984e3' };
+  return map[q] || '#fff';
+}
+
+function getArchetype(scores) {
+  for (const [key, def] of Object.entries(ARCHETYPES)) {
+    if (key === 'balanced') continue;
+    if (def.condition(scores)) return { key, ...def };
+  }
+  return { key: 'balanced', ...ARCHETYPES.balanced };
+}
+
+function getMetatype(scores) {
+  const ranked = Object.entries(scores)
+    .sort((a, b) => b[1] - a[1])
+    .map(e => e[0]);
+  const top2 = new Set(ranked.slice(0, 2));
+  const top3 = new Set(ranked.slice(0, 3));
+
+  let bestMatch = null;
+  let bestOverlap = 0;
+  for (const [key, def] of Object.entries(METATYPES)) {
+    const metaSet = new Set(def.quadrants);
+    const overlap = [...metaSet].filter(q => top2.has(q) || top3.has(q)).length;
+    const exactBonus = (metaSet.size === 2 && [...metaSet].every(q => top2.has(q))) ? 3 :
+                       (metaSet.size === 3 && [...metaSet].every(q => top3.has(q))) ? 2 : 0;
+    const total = overlap + exactBonus;
+    if (total > bestOverlap) { bestOverlap = total; bestMatch = { key, ...def }; }
+  }
+  return bestMatch;
+}
+
+function getMEDRecommendations(scores, archetype, overallLevel) {
+  const recs = [];
+  const lowest = Object.entries(scores).sort((a, b) => a[1] - b[1])[0];
+  const lowestQ = lowest[0];
+
+  if (overallLevel < 2.0) {
+    recs.push({
+      title: '启动你的第一步',
+      icon: '🚀',
+      body: `从${getQuadrantNameCN(lowestQ)}象限开始：每天投入30分钟在一个能产生正向反馈的具体行动上。你的核心挑战是建立持续性的基础——先完成一个90天的承诺，无论多么微小。`,
+      ref: 'Level 1→2 发展起步'
+    });
+  } else if (overallLevel < 3.0) {
+    recs.push({
+      title: '解决瓶颈约束',
+      icon: '🔑',
+      body: `你的最弱象限是${getQuadrantNameCN(lowestQ)}（${lowest[1].toFixed(1)}）。这就是你当前发展的瓶颈——即使很小幅度的改善，也可能在全象限产生连锁正面效应。应用"最低有效剂量"原则找到最小的可执行动作。`,
+      ref: 'Minimum Effective Development'
+    });
+  } else {
+    recs.push({
+      title: '深化你的整合',
+      icon: '🧬',
+      body: '你已经达到了整合阶段。下一步不是"修复弱点"而是选择最让你充满热情的方向进行深度创造。构建能让你不在场时仍持续运作的系统。考虑如何赋能他人的发展。',
+      ref: 'Level 3+ 维护与创造'
+    });
+  }
+
+  if (archetype.key !== 'balanced' && archetype.key !== 'drifter') {
+    recs.push({
+      title: '突破你的原型局限',
+      icon: '⚡',
+      body: archetype.transformation,
+      ref: archetype.name + ' 转化路径'
+    });
+  }
+
+  recs.push({
+    title: '每日最低有效实践',
+    icon: '📋',
+    body: overallLevel < 2.0
+      ? '晨间5分钟反愿景书写 + 10分钟自选运动 + 15分钟自主阅读。核心：建立"我是我自己人生的作者"这一基本认知。'
+      : overallLevel < 3.0
+        ? '每日20分钟深度工作在属于你自己的项目上 + 30分钟内在驱动的身体训练 + 10分钟系统优化。核心：从"优化现有游戏"转向"创造你自己的游戏"。'
+        : '跟随能量的自然流动创造多于消费。通过存在本身来教导。解决有趣的问题。构建能使他人成功的结构。玩无限的游戏。',
+    ref: 'Daily Practice Templates'
+  });
+
+  return recs;
+}
+
+// ==================== COMPONENTS ====================
+
+// --- Particle Background ---
+function ParticleBg() {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    let animId;
+    const particles = Array.from({ length: 50 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.5 + 0.5,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      alpha: Math.random() * 0.3 + 0.1
+    }));
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(108,92,231,${p.alpha})`;
+        ctx.fill();
+      });
+      // draw connections
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) {
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.strokeStyle = `rgba(108,92,231,${0.04 * (1 - dist / 120)})`;
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+          }
+        }
+      }
+      animId = requestAnimationFrame(animate);
+    }
+    animate();
+    return () => { cancelAnimationFrame(animId); window.removeEventListener('resize', resize); };
+  }, []);
+  return React.createElement('canvas', { ref: canvasRef, className: 'fixed inset-0 pointer-events-none', style: { zIndex: 0 } });
+}
+
+// --- Landing Page ---
+function LandingPage({ onStart }) {
+  return React.createElement('div', { className: 'min-h-screen flex items-center justify-center relative z-10 px-6' },
+    React.createElement('div', { className: 'max-w-3xl text-center slide-up' },
+      React.createElement('div', { className: 'mb-6 inline-block' },
+        React.createElement('span', { className: 'text-sm tracking-widest uppercase text-accent border border-accent/30 rounded-full px-4 py-1.5' }, 'Human Development Assessment')
+      ),
+      React.createElement('h1', { className: 'text-6xl md:text-7xl font-black tracking-tight mb-6 glow-text' },
+        'HUMAN', React.createElement('br'), React.createElement('span', { className: 'text-accent' }, '3.0')
+      ),
+      React.createElement('p', { className: 'text-xl text-text-muted mb-4 leading-relaxed max-w-xl mx-auto' },
+        '"生活的本质是解决问题。每一个解决方案都会揭示新的、更有趣的问题。"'
+      ),
+      React.createElement('p', { className: 'text-base text-text-muted mb-10 leading-relaxed max-w-2xl mx-auto' },
+        '本评估基于四象限模型（心智、身体、精神、事业）和三层次发展理论，帮助你精准定位自己的综合发展水平，发现你的生活方式原型，并获得针对性的破局路径。'
+      ),
+      React.createElement('div', { className: 'flex gap-3 justify-center mb-12 flex-wrap' },
+        ['Mind', 'Body', 'Spirit', 'Vocation'].map(q =>
+          React.createElement('span', { key: q, className: 'text-xs tracking-wide px-3 py-1.5 rounded-full border', style: { borderColor: getQuadrantColor(q.toLowerCase()), color: getQuadrantColor(q.toLowerCase()) } }, q)
+        )
+      ),
+      React.createElement('button', {
+        onClick: onStart,
+        className: 'px-10 py-4 bg-accent hover:bg-accent/80 text-white font-semibold text-lg rounded-2xl transition-all duration-300 hover:shadow-[0_0_40px_rgba(108,92,231,0.4)] active:scale-95'
+      }, '开始评估 →'),
+      React.createElement('p', { className: 'text-xs text-text-muted mt-6' }, '共24道情景式题目 · 约8-12分钟 · 获得完整发展报告')
+    )
+  );
+}
+
+// --- Assessment Interface ---
+function AssessmentInterface({ questions, answers, onAnswer, onNext, onPrev, currentIndex, onComplete }) {
+  const q = questions[currentIndex];
+  const progress = ((currentIndex) / questions.length) * 100;
+  const selectedId = answers[q.id];
+
+  const handleSelect = useCallback((optionId) => {
+    onAnswer(q.id, optionId);
+  }, [q.id, onAnswer]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [currentIndex]);
+
+  return React.createElement('div', { className: 'min-h-screen relative z-10 px-6 py-8' },
+    React.createElement('div', { className: 'max-w-2xl mx-auto' },
+      // Top bar
+      React.createElement('div', { className: 'flex items-center justify-between mb-2 text-sm text-text-muted' },
+        React.createElement('span', null, `第 ${currentIndex + 1} / ${questions.length} 题`),
+        React.createElement('span', {
+          className: 'px-3 py-1 rounded-full text-xs font-medium border',
+          style: { borderColor: getQuadrantColor(q.quadrant), color: getQuadrantColor(q.quadrant) }
+        }, getQuadrantNameCN(q.quadrant))
+      ),
+      // Progress bar
+      React.createElement('div', { className: 'w-full h-1.5 bg-border rounded-full mb-10 overflow-hidden' },
+        React.createElement('div', {
+          className: 'h-full rounded-full transition-all duration-500 ease-out',
+          style: { width: `${progress}%`, background: `linear-gradient(90deg, ${getQuadrantColor(q.quadrant)}, #a29bfe)` }
+        })
+      ),
+      // Question card
+      React.createElement('div', { className: 'fade-in', key: q.id },
+        React.createElement('div', { className: 'bg-card border border-border rounded-2xl p-8 mb-6' },
+          React.createElement('p', { className: 'text-xs text-text-muted mb-3 tracking-wide uppercase' }, getQuadrantNameCN(q.quadrant) + ' 象限'),
+          React.createElement('h2', { className: 'text-xl font-semibold leading-relaxed mb-3' }, q.question),
+          React.createElement('p', { className: 'text-sm text-text-muted italic leading-relaxed' }, q.scenario)
+        ),
+        // Options
+        React.createElement('div', { className: 'space-y-3' },
+          q.options.map((opt, idx) => {
+            const labels = ['A', 'B', 'C', 'D'];
+            const isSelected = selectedId === opt.id;
+            return React.createElement('div', {
+              key: opt.id,
+              onClick: () => handleSelect(opt.id),
+              className: `option-card bg-card border rounded-xl p-5 flex items-start gap-4 ${isSelected ? 'selected' : 'border-border'}`,
+            },
+              React.createElement('span', {
+                className: `w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold shrink-0 mt-0.5 transition-colors`,
+                style: isSelected ? { background: getQuadrantColor(q.quadrant), color: '#fff' } : { background: '#222230', color: '#888' }
+              }, labels[idx]),
+              React.createElement('p', { className: 'text-sm leading-relaxed pt-0.5' }, opt.text)
+            );
+          })
+        )
+      ),
+      // Navigation
+      React.createElement('div', { className: 'flex justify-between mt-8' },
+        React.createElement('button', {
+          onClick: onPrev,
+          disabled: currentIndex === 0,
+          className: `px-6 py-3 rounded-xl text-sm font-medium transition-all ${currentIndex === 0 ? 'text-text-muted cursor-not-allowed' : 'text-text hover:bg-card border border-border'}`
+        }, '← 上一题'),
+        currentIndex < questions.length - 1
+          ? React.createElement('button', {
+              onClick: onNext,
+              disabled: !selectedId,
+              className: `px-8 py-3 rounded-xl text-sm font-semibold transition-all ${selectedId ? 'bg-accent text-white hover:shadow-[0_0_24px_rgba(108,92,231,0.3)] active:scale-95' : 'bg-border text-text-muted cursor-not-allowed'}`
+            }, '下一题 →')
+          : React.createElement('button', {
+              onClick: onComplete,
+              disabled: !selectedId,
+              className: `px-8 py-3 rounded-xl text-sm font-semibold transition-all ${selectedId ? 'bg-white text-bg hover:shadow-[0_0_24px_rgba(255,255,255,0.2)] active:scale-95' : 'bg-border text-text-muted cursor-not-allowed'}`
+            }, '查看我的结果 ✦')
+      )
+    )
+  );
+}
+
+// --- Results Dashboard ---
+function ResultsDashboard({ scores, overallLevel, archetype, metatype, recommendations, onRestart }) {
+  const radarRef = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const ctx = radarRef.current;
+    if (chartRef.current) chartRef.current.destroy();
+
+    chartRef.current = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: ['心智 Mind', '身体 Body', '精神 Spirit', '事业 Vocation'],
+        datasets: [{
+          label: '你的得分',
+          data: [scores.mind, scores.body, scores.spirit, scores.vocation],
+          backgroundColor: 'rgba(108,92,231,0.15)',
+          borderColor: 'rgba(108,92,231,0.8)',
+          borderWidth: 2,
+          pointBackgroundColor: ['#6c5ce7', '#00b894', '#e17055', '#0984e3'],
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          pointRadius: 6,
+          pointHoverRadius: 8,
+        }, {
+          label: 'Level 3.0 参考线',
+          data: [3, 3, 3, 3],
+          backgroundColor: 'transparent',
+          borderColor: 'rgba(255,255,255,0.12)',
+          borderWidth: 1,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          fill: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        scales: {
+          r: {
+            beginAtZero: true,
+            max: 4,
+            min: 0,
+            ticks: { stepSize: 1, backdropColor: 'transparent', color: '#8888a0', font: { size: 10 } },
+            grid: { color: 'rgba(255,255,255,0.06)' },
+            angleLines: { color: 'rgba(255,255,255,0.08)' },
+            pointLabels: { color: '#e2e2e8', font: { size: 13, weight: '600' } },
+          }
+        },
+        plugins: { legend: { display: true, labels: { color: '#8888a0', font: { size: 11 }, boxWidth: 12, padding: 16 }, position: 'bottom' } }
+      }
+    });
+    return () => { if (chartRef.current) chartRef.current.destroy(); };
+  }, [scores]);
+
+  const levelInfo = getLevelLabel(overallLevel);
+
+  return React.createElement('div', { className: 'min-h-screen relative z-10 px-6 py-8 pb-20' },
+    React.createElement('div', { className: 'max-w-4xl mx-auto' },
+
+      // Header
+      React.createElement('div', { className: 'text-center mb-12 slide-up' },
+        React.createElement('p', { className: 'text-xs tracking-widest uppercase text-text-muted mb-4' }, 'Your Assessment Result'),
+        React.createElement('h1', { className: 'text-4xl md:text-5xl font-black mb-4 tracking-tight' },
+          'HUMAN ', React.createElement('span', { className: 'text-accent' }, overallLevel.toFixed(1))
+        ),
+        React.createElement('div', {
+          className: 'inline-flex items-center gap-2 px-5 py-2 rounded-2xl text-sm font-semibold level-badge',
+          style: { borderColor: levelInfo.color + '60', color: levelInfo.color }
+        }, levelInfo.level + ' — ' + levelInfo.title),
+        React.createElement('p', { className: 'text-text-muted text-sm mt-4 max-w-lg mx-auto leading-relaxed' },
+          '你的综合发展水平评定。这个数字是你四个象限得分的加权综合——代表你的意识复杂度和生活整合度的当前状态。'
+        )
+      ),
+
+      // Radar + Quadrant cards row
+      React.createElement('div', { className: 'grid grid-cols-1 lg:grid-cols-5 gap-6 mb-10' },
+        // Radar
+        React.createElement('div', { className: 'lg:col-span-2 bg-card border border-border rounded-2xl p-6 flex items-center justify-center' },
+          React.createElement('canvas', { ref: radarRef, className: 'max-w-[280px]' })
+        ),
+        // Quadrant score cards
+        React.createElement('div', { className: 'lg:col-span-3 grid grid-cols-2 gap-3' },
+          ['mind', 'body', 'spirit', 'vocation'].map(q => {
+            const s = scores[q];
+            const lvl = getLevelLabel(s);
+            return React.createElement('div', {
+              key: q,
+              className: 'bg-card border border-border rounded-xl p-5',
+              style: { borderLeft: `3px solid ${getQuadrantColor(q)}` }
+            },
+              React.createElement('div', { className: 'flex items-center justify-between mb-2' },
+                React.createElement('span', { className: 'text-sm font-semibold', style: { color: getQuadrantColor(q) } }, getQuadrantNameCN(q)),
+                React.createElement('span', { className: 'text-2xl font-bold' }, s.toFixed(1))
+              ),
+              React.createElement('div', { className: 'w-full h-1.5 bg-border rounded-full mb-2' },
+                React.createElement('div', {
+                  className: 'h-full rounded-full transition-all duration-1000 ease-out',
+                  style: { width: `${(s / 4) * 100}%`, background: getQuadrantColor(q) }
+                })
+              ),
+              React.createElement('span', { className: 'text-xs', style: { color: lvl.color } }, lvl.level + ' ' + lvl.title)
+            );
+          })
+        )
+      ),
+
+      // Archetype & Metatype row
+      React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-6 mb-10' },
+        // Archetype
+        React.createElement('div', { className: 'bg-card border border-border rounded-2xl p-6' },
+          React.createElement('p', { className: 'text-xs text-text-muted mb-1 tracking-wide uppercase' }, '生活方式原型'),
+          React.createElement('h3', { className: 'text-lg font-bold mb-1' }, archetype.name),
+          React.createElement('p', { className: 'text-xs text-text-muted mb-4' }, archetype.en),
+          React.createElement('p', { className: 'text-sm text-text-muted leading-relaxed mb-4' }, archetype.description),
+          React.createElement('div', { className: 'bg-bg rounded-xl p-4 border border-border' },
+            React.createElement('p', { className: 'text-xs font-semibold text-accent mb-1.5' }, '转化路径'),
+            React.createElement('p', { className: 'text-sm leading-relaxed' }, archetype.transformation)
+          )
+        ),
+        // Metatype
+        React.createElement('div', { className: 'bg-card border border-border rounded-2xl p-6' },
+          React.createElement('p', { className: 'text-xs text-text-muted mb-1 tracking-wide uppercase' }, '超类型 (Metatype)'),
+          React.createElement('h3', { className: 'text-lg font-bold mb-1' }, metatype.name),
+          React.createElement('p', { className: 'text-xs text-text-muted mb-4' }, metatype.en),
+          React.createElement('div', { className: 'flex gap-2 mb-4 flex-wrap' },
+            metatype.quadrants.map(q =>
+              React.createElement('span', {
+                key: q,
+                className: 'px-3 py-1 rounded-full text-xs font-medium',
+                style: { background: getQuadrantColor(q) + '20', color: getQuadrantColor(q), border: `1px solid ${getQuadrantColor(q)}40` }
+              }, getQuadrantNameCN(q))
+            )
+          ),
+          React.createElement('div', { className: 'space-y-3 text-sm' },
+            React.createElement('div', null, React.createElement('span', { className: 'text-green-400 font-medium' }, '优势：'), ' ' + metatype.strengths),
+            React.createElement('div', null, React.createElement('span', { className: 'text-orange-400 font-medium' }, '盲点：'), ' ' + metatype.weaknesses),
+            React.createElement('div', null, React.createElement('span', { className: 'text-blue-400 font-medium' }, '发展路径：'), ' ' + metatype.path)
+          )
+        )
+      ),
+
+      // MED Recommendations
+      React.createElement('div', { className: 'mb-10' },
+        React.createElement('h2', { className: 'text-lg font-bold mb-4 flex items-center gap-2' },
+          React.createElement('span', null, '下一步行动'),
+          React.createElement('span', { className: 'text-xs font-normal text-text-muted px-2 py-0.5 rounded-full bg-border' }, 'Minimum Effective Development')
+        ),
+        React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4' },
+          recommendations.map((rec, i) =>
+            React.createElement('div', { key: i, className: 'bg-card border border-border rounded-xl p-5 hover:border-accent/30 transition-colors' },
+              React.createElement('div', { className: 'text-2xl mb-2' }, rec.icon),
+              React.createElement('h4', { className: 'font-semibold text-sm mb-2' }, rec.title),
+              React.createElement('p', { className: 'text-xs text-text-muted leading-relaxed mb-3' }, rec.body),
+              React.createElement('span', { className: 'text-xs text-accent' }, rec.ref)
+            )
+          )
+        )
+      ),
+
+      // Restart
+      React.createElement('div', { className: 'text-center' },
+        React.createElement('button', {
+          onClick: onRestart,
+          className: 'px-8 py-3 border border-border hover:border-accent/50 text-text-muted hover:text-text rounded-xl text-sm transition-all'
+        }, '重新评估'),
+        React.createElement('p', { className: 'text-xs text-text-muted mt-4' },
+          '基于 HUMAN 3.0 框架 · 综合发展评估 v1.0 · 你的发展水平会随着时间和实践而进化——建议3-6个月后重新评估'
+        )
+      )
+    )
+  );
+}
+
+// ==================== APP ====================
+function App() {
+  const [screen, setScreen] = useState('landing'); // landing | assessment | results
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [results, setResults] = useState(null);
+
+  const handleStart = useCallback(() => setScreen('assessment'), []);
+  const handleAnswer = useCallback((qid, optId) => setAnswers(prev => ({ ...prev, [qid]: optId })), []);
+
+  const handleNext = useCallback(() => {
+    if (currentIndex < QUESTIONS.length - 1) setCurrentIndex(i => i + 1);
+  }, [currentIndex]);
+
+  const handlePrev = useCallback(() => {
+    if (currentIndex > 0) setCurrentIndex(i => i - 1);
+  }, [currentIndex]);
+
+  const handleComplete = useCallback(() => {
+    // Calculate scores
+    const qScores = { mind: [], body: [], spirit: [], vocation: [] };
+    QUESTIONS.forEach(q => {
+      const answerId = answers[q.id];
+      if (answerId) {
+        const opt = q.options.find(o => o.id === answerId);
+        if (opt) qScores[q.quadrant].push(opt.level);
+      }
+    });
+
+    const scores = {};
+    for (const [key, vals] of Object.entries(qScores)) {
+      scores[key] = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 1.0;
+    }
+
+    const overallLevel = (scores.mind + scores.body + scores.spirit + scores.vocation) / 4;
+    const archetype = getArchetype(scores);
+    const metatype = getMetatype(scores);
+    const recommendations = getMEDRecommendations(scores, archetype, overallLevel);
+
+    setResults({ scores, overallLevel, archetype, metatype, recommendations });
+    setScreen('results');
+  }, [answers]);
+
+  const handleRestart = useCallback(() => {
+    setScreen('landing');
+    setCurrentIndex(0);
+    setAnswers({});
+    setResults(null);
+  }, []);
+
+  return React.createElement('div', { className: 'relative min-h-screen' },
+    React.createElement(ParticleBg, null),
+    screen === 'landing' && React.createElement(LandingPage, { onStart: handleStart }),
+    screen === 'assessment' && React.createElement(AssessmentInterface, {
+      questions: QUESTIONS,
+      answers,
+      onAnswer: handleAnswer,
+      onNext: handleNext,
+      onPrev: handlePrev,
+      currentIndex,
+      onComplete: handleComplete,
+    }),
+    screen === 'results' && results && React.createElement(ResultsDashboard, {
+      scores: results.scores,
+      overallLevel: results.overallLevel,
+      archetype: results.archetype,
+      metatype: results.metatype,
+      recommendations: results.recommendations,
+      onRestart: handleRestart,
+    })
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
